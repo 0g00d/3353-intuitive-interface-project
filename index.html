@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ink-draw</title>
+<style>
+  :root {
+    --bg:      #0c0c18;
+    --border:  #22223a;
+    --c1: #f59e0b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  .demo-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
+    gap: .6rem;
+    position: relative;
+  }
+
+  .big-val {
+    font-size: 3.2rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--c1);
+  }
+
+  /* Ink Quantity ── */
+  #inkCanvas {
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    cursor: crosshair;
+    touch-action: none;
+    background: #080810;
+  }
+  .ink-bar-wrap {
+    width: 100%;
+    height: 8px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .ink-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--c1);
+    border-radius: 99px;
+    transition: width .05s linear;
+  }
+  .ink-controls {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .btn-small {
+    font-size: .75rem;
+    padding: .3rem .75rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--c1);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-small:hover { border-color: var(--c1); color: var(--c1); }
+</style>
+</head>
+<body>
+
+<div class="demo-area" style="gap:.7rem; width:100%">
+  <canvas id="inkCanvas" width="260" height="140"></canvas>
+  <div class="ink-controls">
+    <div class="big-val" id="inkVal" style="font-size:1.8rem;color:var(--c1)">0</div>
+    <button class="btn-small" id="inkClear">Clear</button>
+  </div>
+  <div class="ink-bar-wrap" style="width:100%">
+    <div class="ink-bar" id="inkBar"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const canvas = document.getElementById('inkCanvas');
+  const ctx    = canvas.getContext('2d');
+  const valEl  = document.getElementById('inkVal');
+  const barEl  = document.getElementById('inkBar');
+  const clearBtn = document.getElementById('inkClear');
+
+  const MAX_INK = 3000; // px of stroke = 100
+  let drawing = false, lastPt = null, totalInk = 0;
+
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth   = 2.5;
+  ctx.lineCap     = 'round';
+  ctx.lineJoin    = 'round';
+
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    if (e.touches) {
+      return { x: e.touches[0].clientX - r.left, y: e.touches[0].clientY - r.top };
+    }
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function dist(a, b) {
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  }
+
+  function update() {
+    const pct = Math.min(totalInk / MAX_INK, 1) * 100;
+    valEl.textContent = Math.round(pct);
+    barEl.style.width = pct + '%';
+  }
+
+  canvas.addEventListener('mousedown', e => {
+    drawing = true;
+    lastPt  = pos(e);
+    ctx.beginPath();
+    ctx.moveTo(lastPt.x, lastPt.y);
+  });
+
+  canvas.addEventListener('mousemove', e => {
+    if (!drawing) return;
+    const p = pos(e);
+    totalInk += dist(lastPt, p);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    lastPt = p;
+    update();
+  });
+
+  ['mouseup','mouseleave'].forEach(ev =>
+    canvas.addEventListener(ev, () => { drawing = false; lastPt = null; }));
+
+  // Touch
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    drawing = true; lastPt = pos(e);
+    ctx.beginPath(); ctx.moveTo(lastPt.x, lastPt.y);
+  }, {passive:false});
+
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (!drawing) return;
+    const p = pos(e);
+    totalInk += dist(lastPt, p);
+    ctx.lineTo(p.x, p.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x, p.y);
+    lastPt = p; update();
+  }, {passive:false});
+
+  canvas.addEventListener('touchend', () => { drawing = false; lastPt = null; });
+
+  clearBtn.addEventListener('click', () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    totalInk = 0; update();
+  });
+})();
+</script>
+</body>
+</html>
